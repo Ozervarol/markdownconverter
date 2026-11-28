@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markdown Çevirici</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: sakin, işini bilen bir araç; az söz, net durumlar.
+IDEA: bir masa üstü dönüştürme tezgâhı: solda giriş tepsisi, sağda çıktı sayfası.
+PICTURE: çalışan aracın kendisi; büyük bırakma alanı ve yan yana Markdown / önizleme.
+COLOUR and TYPE: taş zemin, siyah mürekkep, tuğla vurgu, beyaz paneller; Schibsted Grotesk + JetBrains Mono.
+LAYOUT: üstte başlık ve bırakma alanı, altta iki sütun; 900px altında üst üste.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211e1b);
+--ink:light-dark(#1a1817,#ece8e2);--mute:light-dark(#625c55,#a39c93);
+--line:light-dark(#cfcac2,#3a3530);--acc:#c8371e;--accInk:#fff;
+--code:light-dark(#f4f2ee,#1b1916)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1340px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--mute);margin:0 0 24px;max-width:62ch}
+#drop{display:grid;place-items:center;text-align:center;gap:10px;border:2px dashed var(--line);background:var(--panel);border-radius:14px;padding:36px 20px;cursor:pointer;transition:border-color .2s,background .2s}
+#drop:hover,#drop.over{border-color:var(--acc)}
+#drop:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#drop svg{width:56px;height:56px;color:var(--acc)}
+#drop strong{font-size:20px}
+.types{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.types span{font-size:13px;border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 12px}
+.bar .file{font-weight:600;margin-inline-end:auto;overflow-wrap:anywhere}
+.bar .meta{color:var(--mute);font-size:14px;white-space:nowrap}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:460px;overflow:hidden}
+.pane h2{font-size:14px;font-weight:600;color:var(--mute);margin:0;padding:12px 16px;border-bottom:1px solid var(--line)}
+textarea{flex:1;width:100%;border:0;resize:vertical;min-height:420px;padding:16px;font:14px/1.6 "JetBrains Mono",ui-monospace,monospace;background:var(--code);color:var(--ink)}
+textarea:focus{outline:none}
+#preview{padding:8px 20px 20px;overflow:auto;max-height:70vh}
+#preview table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}
+#preview th,#preview td{border:1px solid var(--line);padding:6px 10px;text-align:start}
+#preview pre{background:var(--code);padding:12px;border-radius:8px;overflow-x:auto}
+#preview code{font-family:"JetBrains Mono",monospace;font-size:.9em;overflow-wrap:anywhere}
+#preview img{max-width:100%}
+#preview blockquote{border-inline-start:3px solid var(--acc);margin:0;padding-inline-start:14px;color:var(--mute)}
+.empty{color:var(--mute);padding:40px 8px;text-align:center}
+#status{min-height:24px;font-size:14px;color:var(--mute);margin-top:12px}
+#status.err{color:var(--acc)}
+.opts{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.opts label{display:flex;gap:6px;align-items:center;min-height:44px}
+footer{color:var(--mute);font-size:13px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Markdown Çevirici</h1>
+  <p class="lead">Bir dosya seç ya da buraya sürükle; Word, PDF, HTML, Excel, CSV ve metin dosyaları Markdown'a çevrilir. Dosya bilgisayarından hiçbir yere gönderilmez, her şey tarayıcında olur.</p>
+
+  <label id="drop" tabindex="0" for="file">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+    <strong>Dosya seç veya sürükleyip bırak</strong>
+    <div class="types"><span>.docx</span><span>.pdf</span><span>.html</span><span>.xlsx</span><span>.csv</span><span>.json</span><span>.txt</span></div>
+  </label>
+  <input id="file" type="file" hidden accept=".docx,.pdf,.html,.htm,.xlsx,.xls,.ods,.csv,.tsv,.json,.txt,.md,.markdown,.xml,.rtf">
+
+  <div class="opts">
+    <label><input type="checkbox" id="optImg" checked> Word görsellerini ekle</label>
+    <label><input type="checkbox" id="optPdfHead" checked> PDF'te başlıkları tahmin et</label>
+  </div>
+
+  <div class="bar">
+    <span class="file" id="fname">Henüz dosya seçilmedi</span>
+    <span class="meta" id="fmeta"></span>
+    <button id="copy" disabled>Kopyala</button>
+    <button id="dl" class="pri" disabled>.md olarak indir</button>
+  </div>
+
+  <div class="grid">
+    <section class="pane"><h2>Markdown (düzenleyebilirsin)</h2><textarea id="md" spellcheck="false" placeholder="Çevrilen Markdown burada görünecek…"></textarea></section>
+    <section class="pane"><h2>Önizleme</h2><div id="preview"><p class="empty">Önizleme burada görünecek.</p></div></section>
+  </div>
+  <div id="status" role="status" aria-live="polite"></div>
+</main>
+<footer class="band">Kullanılan açık kaynak kütüphaneler: mammoth, turndown, pdf.js, SheetJS, marked, DOMPurify.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const drop = $('drop'), input = $('file'), md = $('md'), preview = $('preview'), status = $('status');
+let baseName = 'cikti';
+
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+const td = () => {
+  const t = new TurndownService({headingStyle:'atx', codeBlockStyle:'fenced', bulletListMarker:'-', emDelimiter:'*'});
+  if (window.turndownPluginGfm) t.use(turndownPluginGfm.gfm);
+  t.remove(['script','style','noscript']);
+  return t;
+};
+
+const say = (msg, err) => { status.textContent = msg; status.className = err ? 'err' : ''; };
+const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1) + ' KB' : (n/1048576).toFixed(1) + ' MB';
+const esc = s => String(s ?? '').replace(/\|/g,'\\|').replace(/\r?\n/g,'<br>');
+
+function table(rows) {
+  rows = rows.filter(r => r.some(c => String(c ?? '').trim() !== ''));
+  if (!rows.length) return '';
+  const w = Math.max(...rows.map(r => r.length));
+  const pad = r => Array.from({length:w}, (_, i) => esc(r[i]));
+  const [h, ...b] = rows;
+  return ['| ' + pad(h).join(' | ') + ' |', '|' + ' --- |'.repeat(w), ...b.map(r => '| ' + pad(r).join(' | ') + ' |')].join('\n');
+}
+
+function parseCSV(text, sep) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i+1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur.replace(/\r$/,'')); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+
+async function fromDocx(file) {
+  const buf = await file.arrayBuffer();
+  const opts = $('optImg').checked ? {} : {convertImage: mammoth.images.imgElement(() => Promise.resolve({src:''}))};
+  const r = await mammoth.convertToHtml({arrayBuffer: buf}, opts);
+  let html = r.value;
+  if (!$('optImg').checked) html = html.replace(/<img[^>]*>/g, '');
+  return td().turndown(html);
+}
+
+async function fromPdf(file) {
+  const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+  const guess = $('optPdfHead').checked, pages = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    say(`PDF okunuyor: sayfa ${p} / ${pdf.numPages}`);
+    const page = await pdf.getPage(p), tc = await page.getTextContent();
+    const lines = []; let last = null;
+    for (const it of tc.items) {
+      if (!it.str && !it.hasEOL) continue;
+      const y = Math.round(it.transform[5]), size = Math.round(Math.hypot(it.transform[2], it.transform[3]));
+      if (last && Math.abs(last.y - y) < 3) { last.text += (last.text.endsWith(' ') || it.str.startsWith(' ') ? '' : ' ') + it.str; last.size = Math.max(last.size, size); }
+      else { last = {y, size, text: it.str, gap: last ? last.y - y : 0}; lines.push(last); }
+    }
+    const sizes = lines.map(l => l.size).sort((a,b) => a-b), body = sizes[Math.floor(sizes.length/2)] || 12;
+    const out = []; let para = [];
+    const flush = () => { if (para.length) { out.push(para.join(' ').replace(/\s+/g,' ').trim()); para = []; } };
+    for (const l of lines) {
+      const t = l.text.trim();
+      if (!t) { flush(); continue; }
+      if (guess && l.size >= body * 1.5 && t.length < 120) { flush(); out.push('# ' + t); continue; }
+      if (guess && l.size >= body * 1.2 && t.length < 120) { flush(); out.push('## ' + t); continue; }
+      if (/^([•●▪◦\-–*]|\d+[.)])\s+/.test(t)) { flush(); out.push(t.replace(/^[•●▪◦–*]\s+/, '- ')); continue; }
+      if (l.gap > l.size * 1.8) flush();
+      para.push(t);
+    }
+    flush();
+    pages.push(out.join('\n\n'));
+  }
+  return pages.join('\n\n---\n\n');
+}
+
+async function fromSheet(file) {
+  const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
+  return wb.SheetNames.map(n => {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, defval:'', raw:false});
+    return (wb.SheetNames.length > 1 ? `## ${n}\n\n` : '') + (table(rows) || '*Boş sayfa*');
+  }).join('\n\n');
+}
+
+function fromJson(text) {
+  const data = JSON.parse(text);
+  if (Array.isArray(data) && data.length && data.every(o => o && typeof o === 'object' && !Array.isArray(o))) {
+    const keys = [...new Set(data.flatMap(Object.keys))];
+    return table([keys, ...data.map(o => keys.map(k => typeof o[k] === 'object' && o[k] !== null ? JSON.stringify(o[k]) : o[k]))]);
+  }
+  return '```json\n' + JSON.stringify(data, null, 2) + '\n```';
+}
+
+async function convert(file) {
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  baseName = file.name.replace(/\.[^.]+$/, '') || 'cikti';
+  $('fname').textContent = file.name;
+  $('fmeta').textContent = kb(file.size);
+  say('Çevriliyor…');
+  try {
+    let out;
+    if (ext === 'docx') out = await fromDocx(file);
+    else if (ext === 'pdf') out = await fromPdf(file);
+    else if (['xlsx','xls','ods'].includes(ext)) out = await fromSheet(file);
+    else {
+      const text = await file.text();
+      if (['html','htm','xml'].includes(ext)) out = td().turndown(text);
+      else if (ext === 'csv') out = table(parseCSV(text, text.split('\n')[0].includes(';') && !text.split('\n')[0].includes(',') ? ';' : ','));
+      else if (ext === 'tsv') out = table(parseCSV(text, '\t'));
+      else if (ext === 'json') out = fromJson(text);
+      else if (ext === 'rtf') out = text.replace(/\\par[d]?/g,'\n').replace(/\{\\[^{}]*\}|\\[a-z]+-?\d* ?|[{}]/g,'').trim();
+      else out = text;
+    }
+    md.value = out.replace(/\n{3,}/g, '\n\n').trim() + '\n';
+    render();
+    const words = md.value.split(/\s+/).filter(Boolean).length;
+    say(`Bitti: ${words.toLocaleString('tr-TR')} kelime. Markdown'ı soldan düzenleyebilirsin.`);
+  } catch (e) {
+    console.error(e);
+    say('Bu dosya çevrilemedi: ' + (e.message || e) + '. Dosyanın bozuk ya da şifreli olmadığından emin ol.', true);
+  }
+}
+
+function render() {
+  const v = md.value.trim();
+  preview.innerHTML = v ? DOMPurify.sanitize(marked.parse(v)) : '<p class="empty">Önizleme burada görünecek.</p>';
+  $('copy').disabled = $('dl').disabled = !v;
+  try { localStorage.setItem('mdc-draft', md.value); localStorage.setItem('mdc-name', baseName); } catch (e) {}
+}
+
+input.addEventListener('change', () => { if (input.files[0]) convert(input.files[0]); input.value = ''; });
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+['dragenter','dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) convert(f); });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer?.files[0]; if (f && !drop.contains(e.target)) convert(f); });
+
+let timer;
+md.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 200); });
+
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(md.value); say('Markdown panoya kopyalandı.'); }
+  catch (e) { md.select(); say('Otomatik kopyalanamadı; metin seçildi, Ctrl+C ile kopyalayabilirsin.', true); }
+});
+$('dl').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([md.value], {type:'text/markdown;charset=utf-8'}));
+  a.download = baseName + '.md';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+try {
+  const d = localStorage.getItem('mdc-draft');
+  if (d) { md.value = d; baseName = localStorage.getItem('mdc-name') || baseName; $('fname').textContent = 'Son çalışman geri yüklendi'; render(); }
+} catch (e) {}
+}
+</script>
+</body>
+</html>
